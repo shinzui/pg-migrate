@@ -46,7 +46,8 @@ both paths without connecting to PostgreSQL.
       both help commands, `check` and a second `new` succeeded. `plan` identified the unfinished
       entry. After filling in both files and rebuilding, `list` showed them in order. The parser,
       handler, help golden and embedding recompilation suites passed.
-- [ ] Verify and publish the coordinated 1.3.0.0 package set on Hackage and GitHub.
+- [x] 2026-12-17. Verified and published the coordinated 1.3.0.0 package set on Hackage
+      and GitHub. The annotated tag points to `bf470665555a1360ca222b016dfe502ea1bdf969`.
       The 1.2.1.0 candidate passed validation and remains an unpublished local tag.
 
 
@@ -98,6 +99,9 @@ as `v1.2.1.0`. The release operator approved preparing and publishing 1.3.0.0.
 The new candidate passed package and documentation checks, the draft migration workflow,
 and the original example build with updated bounds. PostgreSQL 17 and 18 both passed the
 15 acceptance groups and the unpacked source distribution suites at 1.3.0.0.
+All six Hackage downloads matched the tested archives. The
+[GitHub release](https://github.com/shinzui/pg-migrate/releases/tag/v1.3.0.0) includes
+the upgrade notes and version-specific Hackage links.
 
 
 ## Context and Orientation

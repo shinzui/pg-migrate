@@ -16,8 +16,10 @@ construction, and embedded SQL validation identifies the failing migration.
 - [x] The production dependency closure check passes and rejects the injected `base` case.
 - [x] PostgreSQL 17 and 18 each passed all 15 acceptance groups and all unpacked
       archive suites. The seven tested archives match the release archives byte for byte.
-- [ ] The annotated local tag points to the accepted commit.
-- [ ] All six package versions are available on Hackage and the tag and release notes
-      are available on GitHub.
+- [x] The annotated tag `v1.3.0.0` points to accepted commit
+      `bf470665555a1360ca222b016dfe502ea1bdf969`.
+- [x] Hackage published all six packages. Each downloaded archive matches the tested
+      archive byte for byte. The [GitHub release](https://github.com/shinzui/pg-migrate/releases/tag/v1.3.0.0)
+      is published with the annotated tag and upgrade notes.
 
 The superseded 1.2.1.0 candidate remains an unpublished local tag.
