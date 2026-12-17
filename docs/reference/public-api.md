@@ -31,7 +31,7 @@ Optional stable facades are:
 - `Database.PostgreSQL.Migrate.History.HasqlMigration`;
 - `Database.PostgreSQL.Migrate.Test`.
 
-The 1.2.1.0 CLI provides `migrationCommandParserWithoutPlan` and
+The 1.3.0.0 CLI provides `migrationCommandParserWithoutPlan` and
 `runMigrationCommandWith` for applications that build the plan and connection settings
 on demand. The original parser and dispatcher keep their signatures.
 [CLI integration](../user/cli-integration.md)

@@ -1,29 +1,23 @@
-# 1.2.1.0 release checklist
+# 1.3.0.0 release checklist
 
-The six packages share a compatible 1.2-series version. The CLI infers descriptive
-filenames, applications can defer CLI environment construction, and embedded SQL
-validation identifies the failing migration.
+The six packages move to the 1.3 series because the public SQL error representation
+changes. The CLI infers descriptive filenames, applications can defer CLI environment
+construction, and embedded SQL validation identifies the failing migration.
 
-- [x] Hackage and upstream tags agree on 1.2.0.0 as the previous release. The new package
-      bounds retain the 1.2 series. Cabal rejects 1.2.0.0 for the CLI's embed dependency,
-      the example's CLI dependency, and the embed diagnostic test's core dependency.
-- [x] All six changelogs record 1.2.1.0. Ledger, manifest, and JSON contracts use version 1.
-- [x] The original 1.2.0.0 example builds against the new libraries and accepts `--help`.
-- [x] The updated example rebuilds with unfinished SQL. Help, `check`, and `new` work
-      without credentials, `plan` names the failing migration, and `list` recovers after
-      SQL is added and embedded.
-- [x] `nix fmt` and `git diff --check` pass. `cabal check` reports no issues in the six
-      packages or example. All seven public facades have 100% Haddock coverage and
-      `cabal sdist all` produces seven archives including the example.
-- [x] The user and reference bundles pass strict OKF validation. Local Mori registration
-      resolves all six packages and eight docs.
-- [x] The production dependency closure passes. The injected case reports
-      `core/embed/cli production closure unexpectedly contains base`.
-- [x] PostgreSQL 17 and 18 each reported `acceptance: PASS (15 groups)`. All seven
-      unpacked archives built from a separate Cabal project and all suites passed
-      against both PostgreSQL versions.
-- [x] The annotated local tag `v1.2.1.0` resolves to accepted release commit
-      `954ddb6898646ae275bcd98845362028895614b6`.
+- [x] Hackage and upstream tags agree on 1.2.0.0 as the previous release.
+- [x] The seven Cabal packages, including the example, use 1.3.0.0 and internal
+      bounds `>= 1.3 && < 1.4`. All six changelogs record 1.3.0.0. Ledger, manifest,
+      and JSON contracts use version 1.
+- [x] The original example source builds against 1.3.0.0 after updating its bounds.
+- [x] The updated example verifies help, manifest checking, authoring, and recovery
+      from unfinished embedded SQL.
+- [x] Formatting, package checks, Haddocks, source distributions, strict OKF validation,
+      and local Mori registration pass.
+- [x] The production dependency closure check passes and rejects the injected `base` case.
+- [x] PostgreSQL 17 and 18 each passed all 15 acceptance groups and all unpacked
+      archive suites. The seven tested archives match the release archives byte for byte.
+- [ ] The annotated local tag points to the accepted commit.
+- [ ] All six package versions are available on Hackage and the tag and release notes
+      are available on GitHub.
 
-Hackage uploads and GitHub publication require an explicit operator action after the
-local gates.
+The superseded 1.2.1.0 candidate remains an unpublished local tag.

@@ -1,13 +1,16 @@
 # Changelog
 
-## 1.2.1.0 — 2026-12-17
+## 1.3.0.0 — 2026-12-17
+
+### Breaking API change
 
 - Embedded SQL definition failures render the component and migration name alongside
   the structured cause. `InvalidSql cause` still constructs an unlocated error and
   matches either form through `DefinitionError(..)`. Equality still compares SQL causes.
   The `Generic` instance remains available, with an optional location and a different
   constructor name in the representation of the SQL error branch. Type-level consumers
-  that promoted the original data constructor must update.
+  that promoted the original data constructor must update. This change moves the
+  coordinated package set to the 1.3 series.
 
 ## 1.2.0.0 — 2026-09-18
 

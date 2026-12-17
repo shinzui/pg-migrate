@@ -24,13 +24,13 @@ Add only the packages an application needs; for example, a migration-owning libr
 
 ```cabal
 build-depends:
-    pg-migrate        >=1.2 && <1.3
-  , pg-migrate-embed  >=1.2 && <1.3
+    pg-migrate        >=1.3 && <1.4
+  , pg-migrate-embed  >=1.3 && <1.4
 ```
 
 Applications embedding manifests on GHC 9.12 must also load
 `Database.PostgreSQL.Migrate.Embed.RecompilePlugin`, as described in
-[manifest authoring](docs/user/manifest-authoring.md). The 1.2.1.0 package set adds
+[manifest authoring](docs/user/manifest-authoring.md). The 1.3.0.0 package set adds
 description-based filenames for `new` and a parse-first integration that keeps help,
 `check`, and `new` available while a migration's SQL is unfinished.
 [CLI integration](docs/user/cli-integration.md)

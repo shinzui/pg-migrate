@@ -21,7 +21,7 @@ discovering a different migration plan at runtime.
 
 ## Mount the command parser
 
-With `pg-migrate-cli` 1.2.1.0 or later, parse the command before constructing the plan.
+With `pg-migrate-cli` 1.3.0.0 or later, parse the command before constructing the plan.
 
 ```haskell
 import Database.PostgreSQL.Migrate.CLI

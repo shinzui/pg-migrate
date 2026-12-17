@@ -1,6 +1,6 @@
 cabal-version: 3.8
 name: pg-migrate-embed
-version: 1.2.1.0
+version: 1.3.0.0
 synopsis: Compile-time ordered SQL manifests for pg-migrate
 category: Database
 maintainer: nadeem@gmail.com
@@ -65,7 +65,7 @@ library
     directory >=1.3 && <1.4,
     filepath >=1.5 && <1.6,
     ghc >=9.10 && <9.13,
-    pg-migrate >=1.2 && <1.3,
+    pg-migrate >=1.3 && <1.4,
     template-haskell >=2.22 && <2.24,
     text >=2.1 && <2.2,
     unix >=2.8 && <2.9,
@@ -88,7 +88,7 @@ test-suite pg-migrate-embed-test
     containers >=0.7 && <0.8,
     directory >=1.3 && <1.4,
     filepath >=1.5 && <1.6,
-    pg-migrate >=1.2.1.0 && <1.3,
+    pg-migrate >=1.3 && <1.4,
     pg-migrate-embed,
     tasty >=1.5 && <1.6,
     tasty-hunit >=0.10 && <0.11,

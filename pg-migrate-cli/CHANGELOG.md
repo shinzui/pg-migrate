@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.1.0 — 2026-12-17
+## 1.3.0.0 — 2026-12-17
 
 - `new --description "Add account status"` now infers `0002-add-account-status.sql`
   where it previously inferred `0002.sql`. Pass `--name 0002` to request the numeric name.

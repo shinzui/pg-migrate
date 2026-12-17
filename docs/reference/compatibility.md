@@ -36,9 +36,11 @@ Package public APIs follow the release policy. PostgreSQL patch releases within 
 major are expected to remain compatible. Internal modules, test fixtures, and rendered
 diagnostic prose are not stable APIs.
 
-The 1.2.1.0 set fits `>= 1.2 && < 1.3` and `^>= 1.2.0.0`. An application adopting
-the parse-first CLI needs `pg-migrate-cli >= 1.2.1.0`. Descriptive inference is now the
-CLI default for `new`. Pass `--name 0002` to request a numeric basename explicitly.
-Applications that inspect `Generic` metadata for `DefinitionError` will see a different
-constructor name and an optional location in the SQL branch. `InvalidSql` is now a
-value-level pattern synonym, so code using its promoted data constructor must change.
+The coordinated 1.3.0.0 release uses `>= 1.3 && < 1.4` internal package bounds.
+Consumers with `>= 1.2 && < 1.3`, `^>= 1.2.0.0`, or an exact 1.2 pin must opt in
+by updating those bounds. The `InvalidSql` pattern remains available for value-level
+construction and matching. Code using its promoted data constructor or depending on
+the old `Generic` representation of `DefinitionError` needs an update.
+
+The parse-first CLI requires `pg-migrate-cli >= 1.3.0.0`. The `new` command infers a
+descriptive filename by default. Pass `--name 0002` to request a numeric basename.

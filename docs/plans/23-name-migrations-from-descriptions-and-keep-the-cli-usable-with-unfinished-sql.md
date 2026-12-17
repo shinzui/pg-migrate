@@ -46,9 +46,8 @@ both paths without connecting to PostgreSQL.
       both help commands, `check` and a second `new` succeeded. `plan` identified the unfinished
       entry. After filling in both files and rebuilding, `list` showed them in order. The parser,
       handler, help golden and embedding recompilation suites passed.
-- [x] 2026-12-17. The coordinated 1.2.1.0 release passed the old consumer build, documentation
-      and package checks, and PostgreSQL 17 and 18 acceptance and archive tests. The annotated
-      local tag `v1.2.1.0` resolves to `954ddb6898646ae275bcd98845362028895614b6`.
+- [ ] Verify and publish the coordinated 1.3.0.0 package set on Hackage and GitHub.
+      The 1.2.1.0 candidate passed validation and remains an unpublished local tag.
 
 
 ## Surprises & Discoveries
@@ -72,12 +71,13 @@ the filename default as an explicit authoring behavior change and document the o
 manifest grammar and previously created files remain unchanged. Verify compatibility before tagging,
 including the public error interface and the actual version ranges below.
 
-On 2026-12-17, retain 1.2.1.0 for the documented value-level error interface. The public
-consumer test compiled exhaustive matching and construction through `DefinitionError(..)`, and
-the original example built against the new libraries. The pattern synonym changes two advanced
-uses of the old data constructor. Code that depends on its derived `Generic` metadata or promotes
-the constructor to a type requires an update. The compatibility guide and changelog record both
-limits.
+On 2026-12-17, supersede the 1.2.1.0 candidate with 1.3.0.0. The public consumer test
+compiled exhaustive value-level matches and construction through `DefinitionError(..)`.
+Replacing a data constructor with a pattern synonym still breaks code using the promoted
+constructor or the derived `Generic` representation. The coordinated 1.3 series matches the
+release policy for this API break and requires downstream consumers to opt in through new bounds.
+The local 1.2.1.0 tag remains available as an unpublished record of the superseded candidate.
+
 
 
 ## Outcomes & Retrospective
@@ -93,8 +93,11 @@ production closure checks. PostgreSQL 17 and 18 each passed all 15 acceptance gr
 and the unpacked source-distribution tests. The [release checklist](../release-checklist.md)
 records the checks and version bounds.
 
-The accepted commit is `954ddb6898646ae275bcd98845362028895614b6`, tagged locally
-as `v1.2.1.0`. Package uploads and GitHub publication remain operator actions.
+The superseded candidate is `954ddb6898646ae275bcd98845362028895614b6`, tagged locally
+as `v1.2.1.0`. The release operator approved preparing and publishing 1.3.0.0.
+The new candidate passed package and documentation checks, the draft migration workflow,
+and the original example build with updated bounds. PostgreSQL 17 and 18 both passed the
+15 acceptance groups and the unpacked source distribution suites at 1.3.0.0.
 
 
 ## Context and Orientation
@@ -231,23 +234,19 @@ atomic replacement limits and the need to finish SQL and rebuild. Explain the na
 and filesystem commands without credentials, rejects the unfinished plan by name and recovers after
 the SQL is filled in.
 
-### 4. Verify and tag the compatible release
+### 4. Verify and publish the 1.3 release
 
 Follow `docs/reference/release-policy.md` and reset `docs/release-checklist.md` for this candidate.
-At planning time Hackage and the upstream Git tags agreed on 1.2.0.0. Recheck before allocating the
-next unused 1.2 minor version. The proposed 1.2.1.0 fits both `>=1.2 && <1.3` and `^>=1.2.0.0`.
-Exact pins such as those in `mori://shinzui/mondo` (project-relative `cabal.project`, artifact URI
-pending) require a consumer update. Leave other repositories untouched.
+Recheck Hackage and upstream Git tags before allocating 1.3.0.0. Consumers with
+`>=1.2 && <1.3`, `^>=1.2.0.0`, or exact pins such as those in `mori://shinzui/mondo`
+(project-relative `cabal.project`, artifact URI pending) need a bounds update to opt in.
 
 Set the same version in `pg-migrate/pg-migrate.cabal`, `pg-migrate-embed/pg-migrate-embed.cabal`,
 `pg-migrate-cli/pg-migrate-cli.cabal`, `pg-migrate-import-codd/pg-migrate-import-codd.cabal`,
 `pg-migrate-import-hasql-migration/pg-migrate-import-hasql-migration.cabal`,
 `pg-migrate-test-support/pg-migrate-test-support.cabal` and
-`examples/basic/pg-migrate-basic-example.cabal`. Raise the CLI's embed minimum and the example's CLI
-minimum to the first version providing their new calls. Require the new core in the example and
-wherever the named diagnostic is tested or promised. Keep the upper bound below 1.3 and leave
-unrelated dependency bounds alone. Check that the solver cannot select older libraries for code
-using the new interfaces.
+`examples/basic/pg-migrate-basic-example.cabal`. Set internal package bounds to
+`>=1.3 && <1.4` and leave unrelated dependencies alone.
 
 Date the six sibling `CHANGELOG.md` entries. Explain the old and new default names, how to request
 the old basename explicitly, the new diagnostic, unchanged parser signature and opt-in parse-first
@@ -258,10 +257,10 @@ Update `README.md`, `docs/reference/public-api.md`, `docs/reference/compatibilit
 Do not claim publication in advance.
 
 Run the release checks below. In a disposable copy also build the original 1.2 example against the
-new libraries to prove the old parser and dispatcher still compile. Check for incompatibilities with
-the release policy before tagging. If a public break is discovered, fix compatibility within 1.2 or
-explicitly revisit the release decision before proceeding. Record the accepted commit and tag.
-Remote publication and package uploads are separate operator actions under the release policy.
+new libraries to prove the old parser and dispatcher still compile after updating package bounds.
+Record the accepted commit and tag. With operator authorization, publish the six library archives
+to Hackage and the annotated tag and release notes to GitHub. Record the verified publication
+endpoints.
 
 
 ## Concrete Steps
@@ -352,7 +351,7 @@ CHECK_PRODUCTION_CLOSURE_EXTRA_FORBIDDEN=base just production-closure
 ```
 
 For the compatibility build, run from the root after the version bump. This restores only the old
-example in a temporary workspace.
+example in a temporary workspace and updates its three pg-migrate dependency bounds.
 
 ```bash
 (
@@ -360,6 +359,7 @@ example in a temporary workspace.
   old=$(mktemp -d)
   cp -R cabal.project pg-migrate pg-migrate-* "$old/"
   git archive v1.2.0.0 examples/basic | tar -x -C "$old"
+  sed -i.bak -e '/pg-migrate/s/>=1.2 && <1.3/>=1.3 \&\& <1.4/g' "$old/examples/basic/pg-migrate-basic-example.cabal"
   cd "$old"
   cabal build exe:pg-migrate-basic-example
   cabal run exe:pg-migrate-basic-example -- --help
@@ -384,7 +384,7 @@ just acceptance
 archives=$(mktemp -d)
 cabal sdist all --output-directory="$archives"
 cd "$archives"
-for archive in *-1.2.1.0.tar.gz; do tar -xzf "$archive"; done
+for archive in *-1.3.0.0.tar.gz; do tar -xzf "$archive"; done
 test "$(find . -mindepth 2 -maxdepth 2 -name '*.cabal' | wc -l)" -eq 7
 printf 'packages: */*.cabal\nwith-compiler: ghc-9.12.4\ntests: True\n' > cabal.project
 cabal build all
@@ -408,16 +408,16 @@ the release operator. Do not move an existing tag.
 ```bash
 git status --short
 git log -1 --oneline
-git tag --list v1.2.1.0
-git ls-remote --tags origin refs/tags/v1.2.1.0
+git tag --list v1.3.0.0
+git ls-remote --tags origin refs/tags/v1.3.0.0
 ```
 
 Only the log command should print anything. Confirm that it names the tested commit before running
 the following commands.
 
 ```bash
-git tag -a v1.2.1.0 -m 'pg-migrate 1.2.1.0' HEAD
-test "$(git rev-parse 'v1.2.1.0^{commit}')" = "$(git rev-parse HEAD)"
+git tag -a v1.3.0.0 -m 'pg-migrate 1.3.0.0' HEAD
+test "$(git rev-parse 'v1.3.0.0^{commit}')" = "$(git rev-parse HEAD)"
 ```
 
 

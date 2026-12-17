@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.1.0 — 2026-12-17
+## 1.3.0.0 — 2026-12-17
 
 - `withMigrationDescription` supplies an optional hint for inferring descriptive filenames.
   Without a hint, existing raw-byte authoring calls still infer a numeric basename.

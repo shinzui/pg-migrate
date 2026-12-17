@@ -1,7 +1,7 @@
 # Bundle Update Log
 
 ## 2026-12-17
-* **Update**: Document 1.2.1.0 CLI and embed entry points, the SQL diagnostic, and compatible version bounds.
+* **Update**: Document the 1.3.0.0 package bounds, CLI and embed entry points, and the public error representation change.
 
 ## 2026-09-18
 * **Migration**: Adopt the shared user-documentation profile and assign stable document handles.
