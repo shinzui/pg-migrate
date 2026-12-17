@@ -1,0 +1,24 @@
+.claude/
+.agents/
+.seihou/manifest.json.tmp
+CLAUDE.local.md
+.envrc
+dist
+dist-*
+cabal-dev
+.direnv
+cabal.project.local
+db/
+result
+result-*
+.pre-commit-config.yaml
+.mina/
+.dev/
+.envrc.local
+.codex/
+# `nix build` links land at the root. Unanchored rules from earlier versions also
+# ignored source files such as src/result-table.tsx, so undo those before anchoring.
+!result
+!result-*
+/result
+/result-*
