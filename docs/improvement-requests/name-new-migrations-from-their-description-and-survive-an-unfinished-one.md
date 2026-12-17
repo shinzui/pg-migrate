@@ -10,18 +10,28 @@ generated:
   by: "claude-code/claude-opus-5-5"
   at: "2026-12-17T13:34:44Z"
 requestId: IR-1
-status: proposed
+status: completed
 origin: mori://shinzui/mondo
+plan: docs/plans/23-name-migrations-from-descriptions-and-keep-the-cli-usable-with-unfinished-sql.md
+completedAt: "2026-12-17T14:50:55Z"
+resolution: >-
+  Plan 23 delivered description-derived names for `new`, migration-located invalid-SQL errors,
+  `migrationCommandParserWithoutPlan`, and `runMigrationCommandWith`; they shipped in the
+  pg-migrate 1.3.0.0 set, published on Hackage on 2026-12-17. Mondo adopted 1.3.0.0 and
+  confirmed each acceptance item against its own migrate executable.
 ---
 
 # Improvement Request: Name New Migrations from Their Description and Survive an Unfinished One
 
 ## Status
 
-Proposed. Raised from Mondo's friction entry
-`mori://shinzui/mondo/okf/friction-log/concepts/FRIC-7`. Mondo now works around all three parts
-locally (its `just new-migration` derives `--name`, and its migrate executable parses before
-resolving Mondo's own component), so nothing downstream is blocked.
+Completed. [Plan 23](../plans/23-name-migrations-from-descriptions-and-keep-the-cli-usable-with-unfinished-sql.md)
+implemented all three parts, and they shipped in pg-migrate 1.3.0.0 (2026-12-17). Raised from
+Mondo's friction entry `mori://shinzui/mondo/okf/friction-log/concepts/FRIC-7`, which is now
+resolved. Mondo adopted 1.3.0.0 under `mori://shinzui/mondo/okf/adrs/concepts/ADR-27`: with one
+manifest entry holding only its description, its migrate executable inferred
+`0022-second-one.sql`, answered `new --help`, passed `check`, and failed `plan` with
+`mondo/0021-check-fric-7-slugged-names: InvalidSql EmptySql`.
 
 ## Context
 
