@@ -31,6 +31,7 @@ let thirdPartyDep =
 
 in  Schema.Project::{
     , project = Schema.ProjectIdentity::{
+      , stableId = Some "project_01m7k1w0xdem4sa365ed5x7z29"
       , name = "pg-migrate"
       , namespace = "shinzui"
       , type = Schema.PackageType.Library
