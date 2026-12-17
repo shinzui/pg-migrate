@@ -10,6 +10,12 @@ provenance:
     model: "gpt-6.3-astra"
     harness: "codex-cli"
     at: 2026-12-17T13:47:41Z
+  revisions:
+    - model: "gpt-6.2-sol"
+      harness: "codex-cli"
+      at: 2026-12-17T14:01:11Z
+      mode: "implement"
+      note: "Implemented descriptive names, located SQL errors, deferred CLI startup, and prepared the coordinated release."
 ---
 
 # Name migrations from descriptions and keep the CLI usable with unfinished SQL
@@ -32,12 +38,14 @@ both paths without connecting to PostgreSQL.
 
 ## Progress
 
-- [ ] The embedded component constructor identifies the failing entry and preserves existing SQL
-      error matching.
-- [ ] The CLI creates description-based filenames through the embedding library and preserves safe
-      file creation and explicit names.
-- [ ] The rebuilt example and documented integration handle help, check and another new migration
-      while plan construction fails on unfinished SQL.
+- [x] 2026-12-17. Embedded SQL errors identify the first failing entry. Core and embed tests
+      passed, including an exhaustive public match through `DefinitionError(..)`.
+- [x] 2026-12-17. The CLI infers descriptive filenames and preserves exclusive creation and
+      explicit names. The embed and CLI suites passed, including rename failure and JSON output.
+- [x] 2026-12-17. The rebuilt example and guides use deferred startup. With `DATABASE_URL` unset,
+      both help commands, `check` and a second `new` succeeded. `plan` identified the unfinished
+      entry. After filling in both files and rebuilding, `list` showed them in order. The parser,
+      handler, help golden and embedding recompilation suites passed.
 - [ ] The six packages in the 1.2 release pass consumer, documentation, package and PostgreSQL
       checks and share a verified release tag.
 
@@ -63,16 +71,36 @@ the filename default as an explicit authoring behavior change and document the o
 manifest grammar and previously created files remain unchanged. Verify compatibility before tagging,
 including the public error interface and the actual version ranges below.
 
+On 2026-12-17, retain 1.2.1.0 for the documented value-level error interface. The public
+consumer test compiled exhaustive matching and construction through `DefinitionError(..)`, and
+the original example built against the new libraries. The pattern synonym changes two advanced
+uses of the old data constructor. Code that depends on its derived `Generic` metadata or promotes
+the constructor to a type requires an update. The compatibility guide and changelog record both
+limits.
+
 
 ## Outcomes & Retrospective
+
+The updated example can create `0002-add-account-status.sql` and then
+`0003-add-profile.sql` while its embedded SQL is unfinished. Completing both files and
+rebuilding restores plan-dependent commands. [ADR-1](../adr/1-defer-migration-cli-environment-construction.md)
+records how the CLI defers plan evaluation and connection settings.
+
+The release checks passed for 1.2.1.0, including the original example build, strict
+documentation validation, Haddocks, source distributions, and the positive and injected
+production closure checks. PostgreSQL 17 and 18 each passed all 15 acceptance groups
+and the unpacked source-distribution tests. The [release checklist](../release-checklist.md)
+records the checks and version bounds.
 
 
 ## Context and Orientation
 
 [IR-1](../improvement-requests/name-new-migrations-from-their-description-and-survive-an-unfinished-one.md)
 records the failure originally reported in `mori://shinzui/mondo/okf/friction-log/concepts/FRIC-7`.
-There is no `docs/adr/` directory or corresponding bundle in `mori.dhall`. No relevant architecture
-decision record was found. This is a standalone plan.
+There was no relevant architecture decision record at planning time.
+[ADR-1](../adr/1-defer-migration-cli-environment-construction.md) records the resulting
+startup contract and the division of responsibilities between the application, CLI and
+embed library. This is a standalone plan.
 
 A manifest lists one SQL filename per line in execution order. A component groups those migrations
 under a name such as `accounts`. A migration plan combines components and their dependencies. In

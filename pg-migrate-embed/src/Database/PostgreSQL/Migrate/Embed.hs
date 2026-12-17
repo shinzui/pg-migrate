@@ -8,6 +8,7 @@ module Database.PostgreSQL.Migrate.Embed
     NewMigrationOptions,
     AuthoringError (..),
     newMigrationOptions,
+    withMigrationDescription,
     newMigration,
   )
 where
@@ -17,6 +18,7 @@ import Database.PostgreSQL.Migrate.Embed.Authoring
     NewMigrationOptions,
     newMigration,
     newMigrationOptions,
+    withMigrationDescription,
   )
 import Database.PostgreSQL.Migrate.Embed.Manifest
   ( ManifestError (..),

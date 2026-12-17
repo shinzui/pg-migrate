@@ -46,8 +46,35 @@ tests =
               "owner"
               (Set.singleton " invalid")
               (validMigration :| [])
-          )
+          ),
+      testCase "embedded SQL identifies the first failing migration" $
+        case embedded (("0001-create-accounts.sql", "SELECT 1") :| [("0002-add-account-status.sql", "-- Add account status\n\n"), ("0003-invalid.sql", "BEGIN")]) of
+          Left err@(InvalidSql EmptySql) ->
+            show err @?= "accounts/0002-add-account-status: InvalidSql EmptySql"
+          Left err -> assertFailure (show err)
+          Right _ -> assertFailure "expected empty SQL",
+      testCase "embedded author transaction commands keep their structured cause" $
+        case embedded (("0001-invalid.sql", "BEGIN") :| []) of
+          Left err@(InvalidSql (ProhibitedTransactionCommand "BEGIN")) ->
+            show err @?= "accounts/0001-invalid: InvalidSql (ProhibitedTransactionCommand {command = \"BEGIN\"})"
+          Left err -> assertFailure (show err)
+          Right _ -> assertFailure "expected prohibited transaction command",
+      testCase "embedded file suffix is checked before SQL" $
+        assertDefinitionLeft
+          (InvalidEmbeddedMigrationFile "0001-invalid.txt")
+          (embedded (("0001-invalid.txt", "") :| [])),
+      testCase "embedded local identifiers are checked before SQL" $
+        assertDefinitionLeft
+          (InvalidMigrationName "bad/part" IdentifierContainsSlash)
+          (embedded (("bad/part.sql", "") :| [])),
+      testCase "direct SQL validation renders an unlocated error" $
+        case sqlMigration "0001" "-- still drafting" of
+          Left err@(InvalidSql EmptySql) -> show err @?= "InvalidSql EmptySql"
+          Left err -> assertFailure (show err)
+          Right _ -> assertFailure "expected empty SQL"
     ]
+  where
+    embedded = migrationComponentFromEmbeddedSql "accounts" Set.empty
 
 invalidIdentifierCases :: [(Text, IdentifierError)]
 invalidIdentifierCases =

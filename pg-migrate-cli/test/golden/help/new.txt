@@ -5,9 +5,10 @@ Usage: pg-migrate-cli-help-fixture new
 
 Available options:
   --manifest PATH          Ordered manifest to append
-  --description TEXT       Single-line description written into the new SQL file
-  --name BASENAME          Explicit SQL basename when numeric inference is
-                           unavailable
+  --description TEXT       Single-line SQL comment and suffix for the inferred
+                           filename
+  --name BASENAME          Explicit SQL basename that overrides filename
+                           inference
   -h,--help                Show this help text
 
 Output

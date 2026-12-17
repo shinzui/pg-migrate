@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1.0 — 2026-12-17
+
+- `withMigrationDescription` supplies an optional hint for inferring descriptive filenames.
+  Without a hint, existing raw-byte authoring calls still infer a numeric basename.
+  An explicit name takes precedence over inference.
+
 ## 1.2.0.0 — 2026-09-18
 
 Coherent-set release: `pg-migrate-test-support` moved to ephemeral-pg 0.3, a breaking change

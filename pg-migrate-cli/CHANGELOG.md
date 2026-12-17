@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.1.0 — 2026-12-17
+
+- `new --description "Add account status"` now infers `0002-add-account-status.sql`
+  where it previously inferred `0002.sql`. Pass `--name 0002` to request the numeric name.
+- Applications can parse with `migrationCommandParserWithoutPlan` and dispatch with
+  `runMigrationCommandWith` so help, completion, `check`, and `new` work during a SQL
+  definition failure. The existing parser and dispatcher retain their signatures.
+
 ## 1.2.0.0 — 2026-09-18
 
 Coherent-set release: `pg-migrate-test-support` moved to ephemeral-pg 0.3, a breaking change

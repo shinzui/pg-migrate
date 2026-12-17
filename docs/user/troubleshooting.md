@@ -71,7 +71,13 @@ CREATE INDEX CONCURRENTLY example_idx ON example (id);
 
 ## Plan construction fails
 
-Render or pattern match `DefinitionError` and `PlanError` before creating a CLI
+Embedded SQL definition errors include the component and migration name. For example,
+`accounts/0002-add-account-status: InvalidSql EmptySql` identifies
+`0002-add-account-status.sql` in the accounts manifest. Fill in the SQL and rebuild.
+An application using the [parse-first CLI integration](cli-integration.md) still supports
+help, shell completion, `check`, and `new` while the file is unfinished.
+
+Render or pattern match `DefinitionError` and `PlanError` when creating the CLI
 environment. A missing dependency means the application did not include the concrete
 component. A dependency placed after its consumer means the explicit `migrationPlan` order
 is wrong. A cycle requires redesigning component ownership; changing to

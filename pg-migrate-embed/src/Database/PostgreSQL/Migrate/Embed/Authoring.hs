@@ -2,6 +2,7 @@ module Database.PostgreSQL.Migrate.Embed.Authoring
   ( NewMigrationOptions,
     AuthoringError (..),
     newMigrationOptions,
+    withMigrationDescription,
     newMigration,
     newMigrationWithRename,
     renderNextMigrationName,
@@ -34,7 +35,8 @@ import System.Posix.IO qualified as Posix
 data NewMigrationOptions = NewMigrationOptions
   { manifestPath :: !FilePath,
     explicitName :: !(Maybe FilePath),
-    initialSql :: !ByteString.ByteString
+    initialSql :: !ByteString.ByteString,
+    namingDescription :: !(Maybe Text.Text)
   }
   deriving stock (Eq, Show)
 
@@ -63,7 +65,12 @@ newMigrationOptions manifestPath requestedName initialSql
       Left (InvalidAuthoringManifestPath manifestPath)
   | otherwise = do
       explicitName <- traverse normalizeExplicitName requestedName
-      Right NewMigrationOptions {manifestPath, explicitName, initialSql}
+      Right NewMigrationOptions {manifestPath, explicitName, initialSql, namingDescription = Nothing}
+
+-- | Use the description to derive an automatic filename suffix.
+-- The SQL bytes and any explicit name are kept as supplied.
+withMigrationDescription :: Text.Text -> NewMigrationOptions -> NewMigrationOptions
+withMigrationDescription description options = options {namingDescription = Just description}
 
 -- | Exclusively create a SQL file and atomically replace the manifest with its new entry.
 -- Concurrent authoring is not supported; detected post-replacement clobbers are reported.
@@ -97,28 +104,46 @@ chooseMigrationName ::
   NonEmpty FilePath ->
   Either AuthoringError FilePath
 chooseMigrationName NewMigrationOptions {explicitName = Just entry} _ = Right entry
-chooseMigrationName NewMigrationOptions {explicitName = Nothing} entries =
-  automaticMigrationName entries
+chooseMigrationName NewMigrationOptions {explicitName = Nothing, namingDescription} entries =
+  automaticMigrationName namingDescription entries
 
-automaticMigrationName :: NonEmpty FilePath -> Either AuthoringError FilePath
-automaticMigrationName entries =
+automaticMigrationName :: Maybe Text.Text -> NonEmpty FilePath -> Either AuthoringError FilePath
+automaticMigrationName description entries =
   case traverse numericPrefix entries of
     Nothing -> Left ExplicitMigrationNameRequired
     Just prefixes ->
       let width = fst (NonEmpty.head prefixes)
        in if all ((== width) . fst) prefixes
-            then renderNextMigrationName width (maximum (snd <$> prefixes) + 1)
+            then renderNextMigrationNameWith description width (maximum (snd <$> prefixes) + 1)
             else Left ExplicitMigrationNameRequired
 
 renderNextMigrationName :: Int -> Integer -> Either AuthoringError FilePath
-renderNextMigrationName width next =
-  let rendered = show next
-   in if length rendered >= width
-        then Left (MigrationSequenceExhausted width)
-        else
-          firstLeft
-            InvalidNewMigrationName
-            (validateManifestEntry (replicate (width - length rendered) '0' <> rendered <> ".sql"))
+renderNextMigrationName = renderNextMigrationNameWith Nothing
+
+renderNextMigrationNameWith :: Maybe Text.Text -> Int -> Integer -> Either AuthoringError FilePath
+renderNextMigrationNameWith description width next
+  | width > maxBasenameBytes = Left ExplicitMigrationNameRequired
+  | length rendered >= width = Left (MigrationSequenceExhausted width)
+  | otherwise = firstLeft InvalidNewMigrationName (validateManifestEntry (number <> suffix <> ".sql"))
+  where
+    -- The core uses the filename without its extension as the migration identifier.
+    maxBasenameBytes = 200
+    rendered = show next
+    number = replicate (width - length rendered) '0' <> rendered
+    suffix = case migrationSlug (maxBasenameBytes - width - 1) <$> description of
+      Just slug | not (Text.null slug) -> '-' : Text.unpack slug
+      _ -> ""
+
+migrationSlug :: Int -> Text.Text -> Text.Text
+migrationSlug availableBytes =
+  Text.dropWhileEnd (== '-')
+    . Text.take availableBytes
+    . Text.toLower
+    . Text.intercalate "-"
+    . filter (not . Text.null)
+    . Text.split (not . asciiAlphanumeric)
+  where
+    asciiAlphanumeric character = Char.isAscii character && Char.isAlphaNum character
 
 numericPrefix :: FilePath -> Maybe (Int, Integer)
 numericPrefix entry = do

@@ -1,12 +1,15 @@
+{-# OPTIONS_GHC -Werror=incomplete-patterns #-}
+
 module Test.PublicApi (tests) where
 
 import Data.Set qualified as Set
 import Database.PostgreSQL.Migrate
-  ( DefinitionError,
+  ( DefinitionError (..),
     Migration,
     MigrationComponent,
     MigrationPlan,
     PlanError,
+    SqlError (EmptySql),
     ledgerSchemaVersion,
     migrationComponent,
     migrationFingerprint,
@@ -18,7 +21,7 @@ import Database.PostgreSQL.Migrate
   )
 import PgMigrate.Prelude
 import Test.Tasty (TestTree, testGroup)
-import Test.Tasty.HUnit (assertFailure, testCase)
+import Test.Tasty.HUnit (assertFailure, testCase, (@?=))
 
 tests :: TestTree
 tests =
@@ -33,8 +36,18 @@ tests =
               migrationStatus `seq`
                 verifyMigrationPlan `seq`
                   ledgerSchemaVersion `seq`
-                    pure ()
+                    pure (),
+      testCase "DefinitionError(..) imports the complete error interface" $
+        publicSqlCause (InvalidSql EmptySql) @?= Just EmptySql
     ]
+
+publicSqlCause :: DefinitionError -> Maybe SqlError
+publicSqlCause = \case
+  InvalidComponentName {} -> Nothing
+  InvalidMigrationName {} -> Nothing
+  InvalidSql cause -> Just cause
+  InvalidEmbeddedMigrationFile {} -> Nothing
+  InvalidLedgerSchema {} -> Nothing
 
 publicPlan :: Either DefinitionError (Either PlanError MigrationPlan)
 publicPlan = do

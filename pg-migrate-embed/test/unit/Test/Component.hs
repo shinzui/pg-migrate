@@ -48,13 +48,14 @@ tests =
         fmap Internal.transactionMode (migrationDescriptions (Internal.planDescription plan))
           @?= (Internal.Transactional :| [Internal.NonTransactional]),
       testCase "invalid SQL keeps its structured definition error" $
-        assertDefinitionLeft
-          (Migrate.InvalidSql (Migrate.ProhibitedTransactionCommand "BEGIN"))
-          ( Migrate.migrationComponentFromEmbeddedSql
-              "example-component"
-              Set.empty
-              (("0001-invalid.sql", "BEGIN") :| [])
-          ),
+        case Migrate.migrationComponentFromEmbeddedSql
+          "example-component"
+          Set.empty
+          (("0001-invalid.sql", "BEGIN") :| []) of
+          Left err -> do
+            err @?= Migrate.InvalidSql (Migrate.ProhibitedTransactionCommand "BEGIN")
+            show err @?= "example-component/0001-invalid: InvalidSql (ProhibitedTransactionCommand {command = \"BEGIN\"})"
+          Right _ -> assertFailure "expected prohibited transaction command",
       testCase "manual entries must have the SQL suffix" $
         assertDefinitionLeft
           (Migrate.InvalidEmbeddedMigrationFile "0001-invalid.txt")

@@ -21,18 +21,17 @@ discovering a different migration plan at runtime.
 
 ## Mount the command parser
 
-Add `migrationCommandParser plan` to an `optparse-applicative` program:
+With `pg-migrate-cli` 1.2.1.0 or later, parse the command before constructing the plan.
 
 ```haskell
-import Database.PostgreSQL.Migrate (MigrationPlan)
 import Database.PostgreSQL.Migrate.CLI
 import Options.Applicative
 
-parseMigrationCommand :: MigrationPlan -> IO MigrationCommand
-parseMigrationCommand plan =
+parseMigrationCommand :: IO MigrationCommand
+parseMigrationCommand =
   execParser
     ( info
-        (migrationCommandParser plan <**> helper)
+        (migrationCommandParserWithoutPlan <**> helper)
         (fullDesc <> progDesc "Manage the service migration plan")
     )
 ```
@@ -41,24 +40,31 @@ You may use this parser as the whole administrative executable, as the
 [`examples/basic`](../../examples/basic/app/Main.hs) application does, or nest it under a
 service-owned subcommand.
 
-The parser is pure. It never reads environment variables, configuration files, or a
-database. That remains application policy.
+Help and shell completion finish during parsing. Existing applications can still call
+`migrationCommandParser plan` with their current signature.
 
 ## Supply the default connection
 
-For a concrete Hasql connection string:
+Build the environment in an action that validates the plan before reading configuration.
+This example uses an `applicationPlan` defined as in the [quickstart](quickstart.md).
 
 ```haskell
 import Data.Text qualified as Text
 import Database.PostgreSQL.Migrate
 import Database.PostgreSQL.Migrate.CLI
 import Hasql.Connection.Settings qualified as Settings
+import Migrations (applicationPlan)
+import System.Environment (lookupEnv)
 
-let environment =
-      cliEnvironment
-        (Settings.connectionString (Text.pack databaseUrl))
-        plan
-        defaultRunOptions
+buildEnvironment :: IO CliEnvironment
+buildEnvironment = do
+  plan <-
+    case applicationPlan of
+      Left definitionError -> fail (show definitionError)
+      Right (Left planError) -> fail (show planError)
+      Right (Right validPlan) -> pure validPlan
+  databaseUrl <- lookupEnv "DATABASE_URL" >>= maybe (fail "DATABASE_URL is required") pure
+  pure (cliEnvironment (Settings.connectionString (Text.pack databaseUrl)) plan defaultRunOptions)
 ```
 
 If the application already owns a connection-acquisition bracket, adapt it once and keep
@@ -77,9 +83,10 @@ Every database operation needs one dedicated connection for its entire session l
 execution, and cleanup. Do not implement a provider by checking a connection out of a pool
 for each individual statement.
 
-Database-backed commands accept `--database-url URL`. When present, that explicit flag
-overrides the environment's default connection. When absent, the `CliEnvironment` default
-is used. The CLI library never gives an environment variable an implicit precedence.
+Database-backed commands use `--database-url URL` when provided and fall back to the
+`CliEnvironment` connection otherwise. The application still decides how to construct
+that environment. The example requires `DATABASE_URL` when building it, even when a
+command supplies an override.
 
 ## Configure runner defaults
 
@@ -124,13 +131,19 @@ underlying migration error when one already exists.
 
 ## Dispatch and render
 
-Dispatching does not write to stdout or stderr and does not exit the process:
+Pass the environment action to the dispatcher.
 
 ```haskell
-outcome <- runMigrationCommand environment parsedCommand
+parsedCommand <- parseMigrationCommand
+outcome <- runMigrationCommandWith buildEnvironment parsedCommand
 ```
 
-Choose the renderer from the parsed command's `OutputOptions`:
+`check` and `new` skip the environment action and use only the requested files. All
+other commands run it once. `plan` and `list` need the plan and never open a database
+connection. Applications that already have an environment can still use
+`runMigrationCommand environment parsedCommand`.
+
+Choose the renderer from the parsed command's `OutputOptions`.
 
 ```haskell
 case commandOutputFormat parsedCommand of
@@ -245,25 +258,21 @@ command outcome with deployment records.
 ```console
 my-service-migrate new \
   --manifest migrations/accounts/manifest \
-  --name 0004-add-preferences \
   --description "Add account preferences"
 ```
 
-`new` edits local files only; it never runs the migration. Review and fill in the generated
-SQL, then run `check` and rebuild the application. Descriptions must be a single line and
-cannot contain control characters; invalid descriptions are rejected before any file is
-created. See
+`new` derives the filename suffix from a single-line description. Use `--name` to
+choose a basename explicitly. Fill in the generated SQL, run `check`, and rebuild the
+application before running commands that need a plan. See
 [manifest authoring](manifest-authoring.md#create-the-next-migration).
 
 ## Integrate with application configuration safely
 
-A practical precedence policy is:
-
-1. parse service configuration and secrets using the application's existing mechanism;
-2. build the default `CliEnvironment` from that configuration;
-3. allow `--database-url` only where an explicit operator override is desired;
-4. avoid logging full connection strings, because they may contain passwords;
-5. render the structured outcome once and record the target environment separately.
+Parse first, then resolve service configuration and secrets inside the environment action.
+Use the application's normal configuration precedence to choose the default connection.
+The database handlers prefer an explicit `--database-url` over that default. Render the
+structured outcome once and record the target environment without logging full connection
+strings.
 
 For production, run the command from an explicit deployment job using the same reviewed
 artifact as the service. Continue with the [deployment runbook](../operations/deployment.md).

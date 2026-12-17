@@ -51,8 +51,8 @@ executable my-service-migrate
     containers            >=0.7  && <0.8,
     hasql                 >=1.10 && <1.11,
     optparse-applicative  >=0.19 && <0.20,
-    pg-migrate            >=1.2  && <1.3,
-    pg-migrate-cli        >=1.2  && <1.3,
+    pg-migrate          >=1.2.1.0 && <1.3,
+    pg-migrate-cli      >=1.2.1.0 && <1.3,
     pg-migrate-embed      >=1.2  && <1.3,
     text                  >=2.1  && <2.2
 ```
@@ -140,8 +140,7 @@ Both construction steps can fail deliberately:
 - `DefinitionError` means a component name, migration name, or SQL payload is invalid.
 - `PlanError` means the components cannot form a valid dependency-ordered plan.
 
-Resolve those errors once when starting the administrative executable, before connecting
-to PostgreSQL. The complete [`examples/basic/app/Main.hs`](../../examples/basic/app/Main.hs)
+Handle these errors when a command needs the plan, before connecting to PostgreSQL. The complete [`examples/basic/app/Main.hs`](../../examples/basic/app/Main.hs)
 shows this handling and is safe to copy.
 
 ## 4. Mount the CLI
@@ -167,36 +166,33 @@ import System.Exit qualified as System.Exit
 
 main :: IO ()
 main = do
-  plan <-
-    case applicationPlan of
-      Left definitionError -> fail (show definitionError)
-      Right (Left planError) -> fail (show planError)
-      Right (Right validPlan) -> pure validPlan
   parsedCommand <-
     execParser
       ( info
-          (migrationCommandParser plan <**> helper)
+          (migrationCommandParserWithoutPlan <**> helper)
           (fullDesc <> progDesc "Manage service migrations")
       )
-  databaseUrl <-
-    lookupEnv "DATABASE_URL"
-      >>= maybe (fail "DATABASE_URL is required") pure
-  let environment =
-        cliEnvironment
-          (Settings.connectionString (Text.pack databaseUrl))
-          plan
-          defaultRunOptions
-  outcome <- runMigrationCommand environment parsedCommand
+  outcome <- runMigrationCommandWith buildEnvironment parsedCommand
   case commandOutputFormat parsedCommand of
     TextOutput -> Text.IO.putStrLn (renderMigrationCommandText outcome)
-    JsonOutput ->
-      LazyByteString.putStrLn
-        (Aeson.encode (renderMigrationCommandJson outcome))
+    JsonOutput -> LazyByteString.putStrLn (Aeson.encode (renderMigrationCommandJson outcome))
   System.Exit.exitWith
     ( case exitClass outcome of
         ExitSucceeded -> System.Exit.ExitSuccess
         _ -> System.Exit.ExitFailure 1
     )
+
+buildEnvironment :: IO CliEnvironment
+buildEnvironment = do
+  plan <-
+    case applicationPlan of
+      Left definitionError -> fail (show definitionError)
+      Right (Left planError) -> fail (show planError)
+      Right (Right validPlan) -> pure validPlan
+  databaseUrl <-
+    lookupEnv "DATABASE_URL"
+      >>= maybe (fail "DATABASE_URL is required") pure
+  pure (cliEnvironment (Settings.connectionString (Text.pack databaseUrl)) plan defaultRunOptions)
 
 commandOutputFormat :: MigrationCommand -> OutputFormat
 commandOutputFormat parsedCommand =
@@ -211,7 +207,10 @@ commandOutputFormat parsedCommand =
     New NewOptions {output = OutputOptions format} -> format
 ```
 
-This minimal version maps every failure to exit code 1. See
+Help and completion finish during parsing. The dispatcher runs `check` and `new`
+without building the environment. For other commands, `buildEnvironment` validates
+the plan and then reads `DATABASE_URL`. This example maps unsuccessful outcomes to
+exit code 1. See
 [CLI integration](cli-integration.md) for a complete command map, configuration precedence,
 and a distinct exit-code mapping for verification, usage, and execution failures.
 
@@ -225,22 +224,20 @@ cabal build my-service-migrate
 ```
 
 Inspect the embedded plan without changing a database. Constructing the plan also validates
-the SQL payloads and reports a `DefinitionError` before command dispatch:
+the SQL payloads and reports a `DefinitionError` before reading `DATABASE_URL`.
 
 ```console
 DATABASE_URL="$PG_CONNECTION_STRING" cabal run my-service-migrate -- plan
 DATABASE_URL="$PG_CONNECTION_STRING" cabal run my-service-migrate -- list
-DATABASE_URL="$PG_CONNECTION_STRING" cabal run my-service-migrate -- check --manifest migrations/manifest
+cabal run my-service-migrate -- check --manifest migrations/manifest
 ```
 
 `plan` shows component order and dependencies. `list` shows migration identity, position,
 kind, transaction mode, and checksum. `check` revalidates a manifest from the filesystem;
 it is useful in authoring and CI workflows.
 
-The sample executable reads `DATABASE_URL` before dispatching every command even though
-these three commands do not access the database. An application may instead provide its
-normal default connection settings and only require external configuration for the
-database-backed commands.
+The sample executable reads `DATABASE_URL` for `plan` and `list` because they build
+the environment. Both commands finish without opening a database connection.
 
 ## 6. Apply and verify
 
@@ -275,17 +272,18 @@ or other schema objects with the SQL source.
 Create and append a file through the mounted authoring command:
 
 ```console
-DATABASE_URL="$PG_CONNECTION_STRING" cabal run my-service-migrate -- \
+cabal run my-service-migrate -- \
   new \
   --manifest migrations/manifest \
   --description "Add account status"
 ```
 
-With the numeric manifest above, this creates `0002.sql` exclusively and appends it to
-the manifest atomically. To choose a descriptive basename, include
-`--name 0002-add-account-status` in the `new` command before the file is created. Add SQL
-to the new file, rebuild, review `plan` and `check`, and run the normal deployment sequence
-again.
+This creates `0002-add-account-status.sql` with the description as its initial comment,
+then atomically replaces the manifest to include the new filename. Use `--name 0002`
+to request a numeric basename. If you rebuild while the file contains only a comment,
+`plan` reports `accounts/0002-add-account-status: InvalidSql EmptySql`. Help, `check`,
+and `new` still work. Fill in the SQL, rebuild, review `plan` and `check`, and run the
+normal deployment sequence again.
 
 Do not edit the already applied `0001-create-accounts.sql`. Exact-byte changes alter its
 SHA-256 checksum and cause verification to fail. The normal evolution path is always to

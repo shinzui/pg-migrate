@@ -3,6 +3,7 @@ module Database.PostgreSQL.Migrate.CLI.Handler
     cliEnvironment,
     cliEnvironmentWithConnectionProvider,
     runMigrationCommand,
+    runMigrationCommandWith,
   )
 where
 
@@ -38,6 +39,7 @@ import Database.PostgreSQL.Migrate.Embed
     checkMigrationManifest,
     newMigration,
     newMigrationOptions,
+    withMigrationDescription,
   )
 import Database.PostgreSQL.Migrate.Internal
   ( ComponentDescription (..),
@@ -77,14 +79,21 @@ cliEnvironmentWithConnectionProvider provider = CliEnvironment (ProviderConnecti
 
 -- | Dispatch a parsed command without writing streams or exiting the process.
 runMigrationCommand :: CliEnvironment -> MigrationCommand -> IO CliOutcome
-runMigrationCommand environment commandValue =
+runMigrationCommand environment = runMigrationCommandWith (pure environment)
+
+-- | Dispatch a parsed command, obtaining the application environment only for
+-- commands that use the migration plan. @check@ and @new@ only access the filesystem.
+runMigrationCommandWith :: IO CliEnvironment -> MigrationCommand -> IO CliOutcome
+runMigrationCommandWith buildEnvironment commandValue =
   case commandValue of
-    Plan PlanOptions {inspection} ->
+    Plan PlanOptions {inspection} -> do
+      environment <- buildEnvironment
       case validateInspection (migrationPlan environment) inspection of
         Left inputError -> pure (failure "plan" ExitUsageFailed (CliInputError inputError))
         Right description ->
           pure (success "plan" (PlanPayload (filterPlan inspection description)))
-    List ListOptions {inspection} ->
+    List ListOptions {inspection} -> do
+      environment <- buildEnvironment
       case validateInspection (migrationPlan environment) inspection of
         Left inputError -> pure (failure "list" ExitUsageFailed (CliInputError inputError))
         Right description ->
@@ -94,10 +103,14 @@ runMigrationCommand environment commandValue =
                 (ListPayload (filterMigrations inspection (flattenPlanDescription description)))
             )
     Check CheckOptions {manifestPath} -> runCheck manifestPath
-    Status StatusOptions {inspection, connection} -> runStatus environment inspection connection
-    Verify VerifyOptions {inspection, connection} -> runVerify environment inspection connection
-    Up UpOptions {connection, execution} -> runUp environment connection execution
-    Repair RepairOptions {target, operation, reason, confirmation, connection, execution} ->
+    Status StatusOptions {inspection, connection} ->
+      buildEnvironment >>= \environment -> runStatus environment inspection connection
+    Verify VerifyOptions {inspection, connection} ->
+      buildEnvironment >>= \environment -> runVerify environment inspection connection
+    Up UpOptions {connection, execution} ->
+      buildEnvironment >>= \environment -> runUp environment connection execution
+    Repair RepairOptions {target, operation, reason, confirmation, connection, execution} -> do
+      environment <- buildEnvironment
       runRepair environment connection execution target operation reason confirmation
     New NewOptions {manifestPath, description, requestedName} ->
       runNew manifestPath description requestedName
@@ -191,7 +204,7 @@ runNew manifestPath description requestedName =
         Left authoringError ->
           pure (failure "new" ExitUsageFailed (CliAuthoringError authoringError))
         Right options -> do
-          result <- newMigration options
+          result <- newMigration (withMigrationDescription validDescription options)
           pure $ case result of
             Left authoringError ->
               failure "new" (authoringExitClass authoringError) (CliAuthoringError authoringError)

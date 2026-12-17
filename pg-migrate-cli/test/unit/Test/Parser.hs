@@ -16,7 +16,8 @@ tests :: TestTree
 tests =
   testGroup
     "parser"
-    [ testCase "top-level help groups commands by operator intent" testGroupedHelp,
+    [ testCase "the plan argument preserves legacy parsing" testLegacyParser,
+      testCase "top-level help groups commands by operator intent" testGroupedHelp,
       testCase "verify help defines ledger verification narrowly" testVerifyHelp,
       testCase "up has no selective execution filters" testUpRejectsFilters,
       testCase "durations must be positive integer milliseconds" testDurationValidation,
@@ -33,6 +34,22 @@ tests =
       testCase "enriched completion derives execution flags and descriptions" testEnrichedCompletion,
       testGroup "help goldens" (uncurry goldenHelpCase <$> helpGoldens)
     ]
+
+testLegacyParser :: Assertion
+testLegacyParser =
+  traverse_
+    compareParsing
+    [ ["plan", "--component", "accounts"],
+      ["check", "--manifest", "migrations/manifest"],
+      ["new", "--manifest", "migrations/manifest", "--description", "Add accounts", "--json"],
+      ["up", "--lock-timeout", "250"]
+    ]
+  where
+    legacyInfo = info (migrationCommandParser fixturePlan <**> helper) fullDesc
+    compareParsing arguments =
+      case execParserPure defaultPrefs legacyInfo arguments of
+        Success parsed -> parsed @?= parseSuccess arguments
+        _ -> assertFailure ("legacy parser rejected " <> show arguments)
 
 testGroupedHelp :: Assertion
 testGroupedHelp = do
@@ -185,7 +202,7 @@ helpGoldens =
 commandInfo :: ParserInfo MigrationCommand
 commandInfo =
   info
-    (migrationCommandParser fixturePlan <**> helper)
+    (migrationCommandParserWithoutPlan <**> helper)
     (fullDesc <> progDesc "Manage the fixture service migration plan")
 
 parseSuccess :: [String] -> MigrationCommand

@@ -6,6 +6,7 @@ import Data.ByteString qualified as ByteString
 import Data.ByteString.Char8 qualified as ByteString.Char8
 import Data.Foldable (traverse_)
 import Data.List qualified as List
+import Data.Text qualified as Text
 import Database.PostgreSQL.Migrate.Embed
 import Database.PostgreSQL.Migrate.Embed.Internal
   ( newMigrationWithRename,
@@ -31,15 +32,57 @@ tests =
           actualSql @?= "SELECT 3;\n"
           actualManifest <- ByteString.readFile manifestPath
           actualManifest @?= "0001-first.sql\n0002-second.sql\n0003.sql\n",
+      testCase "successive inferred names normalize descriptions and preserve initial bytes" $
+        withWorkspace "slug-sequence" (take 1 numericFiles) $ \manifestPath -> do
+          let directory = FilePath.takeDirectory manifestPath
+          options <- assertRight (newMigrationOptions manifestPath Nothing "\255")
+          newMigration (withMigrationDescription "...Add__V2 / API!" options)
+            >>= (@?= Right (directory FilePath.</> "0002-add-v2-api.sql"))
+          newMigration (withMigrationDescription "café K 42" options)
+            >>= (@?= Right (directory FilePath.</> "0003-caf-42.sql"))
+          ByteString.readFile (directory FilePath.</> "0002-add-v2-api.sql") >>= (@?= "\255")
+          ByteString.readFile manifestPath
+            >>= (@?= "0001-first.sql\n0002-add-v2-api.sql\n0003-caf-42.sql\n"),
+      testCase "descriptions with no ASCII alphanumerics use the number alone" $
+        withWorkspace "empty-slug" (take 1 numericFiles) $ \manifestPath -> do
+          let directory = FilePath.takeDirectory manifestPath
+          options <- assertRight (newMigrationOptions manifestPath Nothing "")
+          newMigration (withMigrationDescription "!!!" options)
+            >>= (@?= Right (directory FilePath.</> "0002.sql"))
+          newMigration (withMigrationDescription "東京" options)
+            >>= (@?= Right (directory FilePath.</> "0003.sql")),
+      testCase "inferred suffix fits the identifier limit without a trailing separator" $
+        withWorkspace "long-slug" (take 1 numericFiles) $ \manifestPath -> do
+          let directory = FilePath.takeDirectory manifestPath
+              description = Text.replicate 194 "A" <> " BBB"
+          options <- assertRight (newMigrationOptions manifestPath Nothing "")
+          newMigration (withMigrationDescription description options)
+            >>= (@?= Right (directory FilePath.</> ("0002-" <> replicate 194 'a' <> ".sql"))),
+      testCase "a number filling the identifier limit leaves no suffix space" $
+        withWorkspace "full-width" (numberedFiles 200 [1]) $ \manifestPath -> do
+          options <- assertRight (newMigrationOptions manifestPath Nothing "")
+          newMigration (withMigrationDescription "Add accounts" options)
+            >>= (@?= Right (FilePath.takeDirectory manifestPath FilePath.</> (replicate 199 '0' <> "2.sql"))),
+      testCase "a number wider than the identifier limit requires an explicit name" $
+        withWorkspace "over-width" (numberedFiles 201 [1]) $ \manifestPath -> do
+          options <- assertRight (newMigrationOptions manifestPath Nothing "")
+          newMigration (withMigrationDescription "Add accounts" options)
+            >>= (@?= Left ExplicitMigrationNameRequired)
+          ByteString.readFile manifestPath >>= (@?= manifestBytes (numberedFiles 201 [1]))
+          entries <- List.sort <$> Directory.listDirectory (FilePath.takeDirectory manifestPath)
+          entries @?= (fmap fst (numberedFiles 201 [1]) <> ["manifest"]),
       testCase "explicit names work when the existing sequence is irregular" $
         withWorkspace "explicit" [("first.sql", "SELECT 1;\n")] $ \manifestPath -> do
           automatic <- assertRight (newMigrationOptions manifestPath Nothing "SELECT 2;\n")
           automaticResult <- newMigration automatic
           automaticResult @?= Left ExplicitMigrationNameRequired
           explicit <- assertRight (newMigrationOptions manifestPath (Just "second") "SELECT 2;\n")
-          result <- newMigration explicit
+          result <- newMigration (withMigrationDescription "Ignored for naming" explicit)
           result
-            @?= Right (FilePath.takeDirectory manifestPath FilePath.</> "second.sql"),
+            @?= Right (FilePath.takeDirectory manifestPath FilePath.</> "second.sql")
+          withExtension <- assertRight (newMigrationOptions manifestPath (Just "third.sql") "")
+          newMigration (withMigrationDescription "Also ignored" withExtension)
+            >>= (@?= Right (FilePath.takeDirectory manifestPath FilePath.</> "third.sql")),
       testCase "automatic names require a zero-padded numeric sequence" $
         withWorkspace "not-zero-padded" [("1001-first.sql", "SELECT 1;\n")] $ \manifestPath -> do
           options <- assertRight (newMigrationOptions manifestPath Nothing "SELECT 2;\n")
@@ -87,7 +130,7 @@ tests =
         withWorkspace "replacement-failure" [("0001-first.sql", "SELECT 1;\n")] $ \manifestPath -> do
           originalManifest <- ByteString.readFile manifestPath
           options <- assertRight (newMigrationOptions manifestPath Nothing "SELECT 2;\n")
-          result <- newMigrationWithRename failingRename options
+          result <- newMigrationWithRename failingRename (withMigrationDescription "Add status" options)
           case result of
             Left (AuthoringIoError actualPath _) -> actualPath @?= manifestPath
             Left actual -> assertFailure ("expected AuthoringIoError, received " <> show actual)
@@ -96,7 +139,7 @@ tests =
           actualManifest @?= originalManifest
           createdFileExists <-
             Directory.doesPathExist
-              (FilePath.takeDirectory manifestPath FilePath.</> "0002.sql")
+              (FilePath.takeDirectory manifestPath FilePath.</> "0002-add-status.sql")
           createdFileExists @?= False
           directoryEntries <- List.sort <$> Directory.listDirectory (FilePath.takeDirectory manifestPath)
           directoryEntries @?= ["0001-first.sql", "manifest"],

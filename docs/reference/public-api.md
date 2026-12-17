@@ -31,6 +31,20 @@ Optional stable facades are:
 - `Database.PostgreSQL.Migrate.History.HasqlMigration`;
 - `Database.PostgreSQL.Migrate.Test`.
 
+The 1.2.1.0 CLI provides `migrationCommandParserWithoutPlan` and
+`runMigrationCommandWith` for applications that build the plan and connection settings
+on demand. The original parser and dispatcher keep their signatures.
+[CLI integration](../user/cli-integration.md)
+
+`withMigrationDescription` supplies an optional naming hint to the embed authoring API.
+An explicit name takes precedence and the initial SQL bytes are stored as supplied.
+
+`DefinitionError(..)` includes the bidirectional `InvalidSql` pattern. Matching
+`InvalidSql cause` extracts the SQL error from both direct and embedded validation
+failures. Equality uses the cause. The rendered embedded error includes the migration
+identity, and the SQL branch of the derived `Generic` representation now includes an
+optional location.
+
 Modules named `Internal` are implementation surfaces for this package family. They are not
 part of the semantic-versioning compatibility promise and applications must not import
 them. Public constructors deliberately prevent invalid names, invalid SQL, invalid plans,

@@ -173,7 +173,7 @@ filenames and exact bytes.
 
 ## Create the next migration
 
-Use `new` to avoid file and manifest races:
+Use `new` to create a migration and append its filename to the manifest.
 
 ```console
 my-service-migrate new \
@@ -183,21 +183,32 @@ my-service-migrate new \
 
 For a consistently zero-padded numeric manifest, the command increments the largest
 prefix while preserving its width. Given `0001-create-accounts.sql`, the inferred next
-name is `0002.sql`. To choose the descriptive basename in the same atomic operation, pass:
+name is `0002-add-account-status.sql`. The suffix lowercases ASCII letters, keeps ASCII
+digits, and joins runs of ASCII letters and digits with single hyphens. It is shortened as
+needed to keep the basename within 200 bytes, excluding `.sql`. If no suffix fits or the
+description contains no ASCII letters or digits, the command uses the number alone.
+
+Use `--name` to override inference, including to request the previous numeric default.
 
 ```console
 my-service-migrate new \
   --manifest migrations/accounts/manifest \
-  --name 0002-add-account-status \
+  --name 0002 \
   --description "Add account status"
 ```
 
-The `.sql` suffix on `--name` is optional. The command creates the SQL file exclusively,
-writes the description as an initial SQL comment, and replaces the manifest atomically.
-It will not overwrite an existing file. If manifest replacement fails, it removes the new
-file when possible and returns a structured cleanup error otherwise. Concurrent authoring
-is not supported; a post-replacement check reports a detected clobber rather than silently
-returning success after losing the new entry.
+The `.sql` suffix on `--name` is optional. The command creates the SQL file exclusively
+and writes the original description as its initial comment. It then atomically replaces
+the manifest, a separate filesystem operation. If replacement fails, it removes the new
+file when possible and returns a structured cleanup error otherwise. Run one authoring
+command at a time. A post-replacement check reports a detected lost manifest entry.
+
+With the [parse-first CLI integration](cli-integration.md), help, `check`, and `new` still
+work after a rebuild embeds a comment-only migration. Commands that use the plan reject
+the unfinished SQL by name. Fill in the SQL and rebuild to use those commands again.
+
+Library callers can use `withMigrationDescription` to supply a naming hint independently
+of the initial SQL bytes.
 
 Embedding and manifest validation are portable. The `newMigration` authoring helper and
 the CLI `new` command require a POSIX platform because exclusive creation uses

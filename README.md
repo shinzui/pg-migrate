@@ -30,9 +30,10 @@ build-depends:
 
 Applications embedding manifests on GHC 9.12 must also load
 `Database.PostgreSQL.Migrate.Embed.RecompilePlugin`, as described in
-[manifest authoring](docs/user/manifest-authoring.md). The current release is
-[`1.2.0.0`](https://github.com/shinzui/pg-migrate/releases/tag/v1.2.0.0); it is breaking
-relative to `1.1.0.0`, so read each package's `CHANGELOG.md` before upgrading.
+[manifest authoring](docs/user/manifest-authoring.md). The 1.2.1.0 package set adds
+description-based filenames for `new` and a parse-first integration that keeps help,
+`check`, and `new` available while a migration's SQL is unfinished.
+[CLI integration](docs/user/cli-integration.md)
 
 ## Documentation
 

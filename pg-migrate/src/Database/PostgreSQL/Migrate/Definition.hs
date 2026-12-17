@@ -1,7 +1,19 @@
+{-# LANGUAGE PatternSynonyms #-}
+
 module Database.PostgreSQL.Migrate.Definition
   ( IdentifierError (..),
     PostgresIdentifierError (..),
-    DefinitionError (..),
+    DefinitionError
+      ( InvalidComponentName,
+        InvalidMigrationName,
+        InvalidSql,
+        InvalidEmbeddedMigrationFile,
+        InvalidLedgerSchema,
+        input,
+        reason,
+        file,
+        postgresIdentifierReason
+      ),
     componentName,
     migrationName,
     migrationId,
@@ -64,7 +76,7 @@ data DefinitionError
       { input :: !Text,
         reason :: !IdentifierError
       }
-  | InvalidSql !SqlError
+  | SqlDefinitionError !(Maybe (Text, Text)) !SqlError
   | InvalidEmbeddedMigrationFile
       { file :: !FilePath
       }
@@ -72,7 +84,60 @@ data DefinitionError
       { input :: !Text,
         postgresIdentifierReason :: !PostgresIdentifierError
       }
-  deriving stock (Generic, Eq, Show)
+  deriving stock (Generic)
+
+-- | A SQL validation failure. Matching exposes its cause, and constructing one
+-- directly gives it no embedded migration location.
+pattern InvalidSql :: SqlError -> DefinitionError
+pattern InvalidSql cause <- SqlDefinitionError _ cause
+  where
+    InvalidSql cause = SqlDefinitionError Nothing cause
+
+{-# COMPLETE InvalidComponentName, InvalidMigrationName, InvalidSql, InvalidEmbeddedMigrationFile, InvalidLedgerSchema #-}
+
+instance Eq DefinitionError where
+  InvalidComponentName name why == InvalidComponentName otherName otherWhy =
+    name == otherName && why == otherWhy
+  InvalidMigrationName name why == InvalidMigrationName otherName otherWhy =
+    name == otherName && why == otherWhy
+  InvalidSql cause == InvalidSql otherCause = cause == otherCause
+  InvalidEmbeddedMigrationFile path == InvalidEmbeddedMigrationFile otherPath = path == otherPath
+  InvalidLedgerSchema name why == InvalidLedgerSchema otherName otherWhy =
+    name == otherName && why == otherWhy
+  _ == _ = False
+
+instance Show DefinitionError where
+  showsPrec precedence definitionError =
+    showParen (precedence > 10) $ case definitionError of
+      InvalidComponentName name why ->
+        showString "InvalidComponentName {input = "
+          . shows name
+          . showString ", reason = "
+          . shows why
+          . showChar '}'
+      InvalidMigrationName name why ->
+        showString "InvalidMigrationName {input = "
+          . shows name
+          . showString ", reason = "
+          . shows why
+          . showChar '}'
+      SqlDefinitionError location cause ->
+        showLocation location . showString "InvalidSql " . showsPrec 11 cause
+      InvalidEmbeddedMigrationFile path ->
+        showString "InvalidEmbeddedMigrationFile {file = " . shows path . showChar '}'
+      InvalidLedgerSchema name why ->
+        showString "InvalidLedgerSchema {input = "
+          . shows name
+          . showString ", postgresIdentifierReason = "
+          . shows why
+          . showChar '}'
+    where
+      showLocation Nothing = id
+      showLocation (Just (component, migration)) =
+        showString (Text.unpack component)
+          . showChar '/'
+          . showString (Text.unpack migration)
+          . showString ": "
 
 -- | Validate a component identifier.
 componentName :: Text -> Either DefinitionError ComponentName
@@ -176,7 +241,10 @@ migrationComponentFromEmbeddedSql nameInput dependencyInputs entries = do
           (Left (InvalidEmbeddedMigrationFile file))
           Right
           (Text.stripSuffix ".sql" (Text.pack file))
-      sqlMigration localName sqlBytes
+      first (locateSqlError localName) (sqlMigration localName sqlBytes)
+    locateSqlError localName (InvalidSql cause) =
+      SqlDefinitionError (Just (nameInput, localName)) cause
+    locateSqlError _ otherError = otherError
 
 validateIdentifier :: Text -> Either IdentifierError Text
 validateIdentifier value

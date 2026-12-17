@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.1.0 — 2026-12-17
+
+- Embedded SQL definition failures render the component and migration name alongside
+  the structured cause. `InvalidSql cause` still constructs an unlocated error and
+  matches either form through `DefinitionError(..)`. Equality still compares SQL causes.
+  The `Generic` instance remains available, with an optional location and a different
+  constructor name in the representation of the SQL error branch. Type-level consumers
+  that promoted the original data constructor must update.
+
 ## 1.2.0.0 — 2026-09-18
 
 Coherent-set release: `pg-migrate-test-support` moved to ephemeral-pg 0.3, a breaking change

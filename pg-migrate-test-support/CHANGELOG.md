@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1.0 — 2026-12-17
+
+Coordinated package-set release. Test support behavior and dependencies are unchanged.
+
 ## 1.2.0.0 — 2026-09-18
 
 Major release: `withMigratedDatabaseConfig` takes an `EphemeralPg.Config`, and this set moves

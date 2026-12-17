@@ -1,31 +1,28 @@
-# 1.2.0.0 release checklist
+# 1.2.1.0 release checklist
 
-`1.2.0.0` is a breaking release over the published `1.1.0.0`: `pg-migrate-test-support`
-moves to ephemeral-pg 0.3, whose `Config` type appears in its public API. Every item below
-is unchecked until this candidate's own gate run proves it; evidence from an earlier
-version does not carry over.
+The six packages share a compatible 1.2-series version. The CLI infers descriptive
+filenames, applications can defer CLI environment construction, and embedded SQL
+validation identifies the failing migration.
 
-- [x] All six packages use version `1.2.0.0` and bound internal library dependencies to
-      `>= 1.2 && < 1.3`.
-- [x] Public ledger, manifest, and JSON version constants still equal 1. No ledger,
-      manifest, JSON, PostgreSQL support, or import-evidence contract changed this cycle.
-- [x] Each package changelog records a dated `1.2.0.0` section; `pg-migrate-test-support`
-      names its breaking ephemeral-pg change and the new `defaultEphemeralConfig`.
-- [x] User, reference, compatibility, and release-policy documentation reflects the 1.2
-      bounds, the ephemeral-pg requirement, and the stable per-user temporary root.
-- [x] The basic two-component example builds and its actual parser accepts `--help`.
-- [x] `nix fmt`, `cabal check`, `cabal haddock all`, and `cabal sdist all` pass. All seven
-      public facades document at 100%.
-- [x] Every unpacked source distribution builds and tests without repository-only source
-      files, on PostgreSQL 17 and 18.
-- [x] `mori validate`, `mori show --full`, `mori register`, and `mori registry show` pass
-      and resolve all six packages and eight docs. `mori.dhall` now sets
-      `versionConstraint = None Text` in its dependency augmentation, which the pinned
-      mori-schema requires.
-- [x] Production dependency closure and its injected-negative test pass.
-- [x] PostgreSQL 17 and 18 each pass all fifteen acceptance groups.
-- [x] No Hackage, GitHub release, or other publication was performed by the local gate.
+- [x] Hackage and upstream tags agree on 1.2.0.0 as the previous release. The new package
+      bounds retain the 1.2 series. Cabal rejects 1.2.0.0 for the CLI's embed dependency,
+      the example's CLI dependency, and the embed diagnostic test's core dependency.
+- [x] All six changelogs record 1.2.1.0. Ledger, manifest, and JSON contracts use version 1.
+- [x] The original 1.2.0.0 example builds against the new libraries and accepts `--help`.
+- [x] The updated example rebuilds with unfinished SQL. Help, `check`, and `new` work
+      without credentials, `plan` names the failing migration, and `list` recovers after
+      SQL is added and embedded.
+- [x] `nix fmt` and `git diff --check` pass. `cabal check` reports no issues in the six
+      packages or example. All seven public facades have 100% Haddock coverage and
+      `cabal sdist all` produces seven archives including the example.
+- [x] The user and reference bundles pass strict OKF validation. Local Mori registration
+      resolves all six packages and eight docs.
+- [x] The production dependency closure passes. The injected case reports
+      `core/embed/cli production closure unexpectedly contains base`.
+- [x] PostgreSQL 17 and 18 each reported `acceptance: PASS (15 groups)`. All seven
+      unpacked archives built from a separate Cabal project and all suites passed
+      against both PostgreSQL versions.
+- [ ] The annotated local tag `v1.2.1.0` resolves to the accepted release commit.
 
-Before publishing, the operator should review generated sdists/Haddocks, confirm repository
-and package metadata, select the intended commit, create signed release notes/tags as local
-policy requires, and invoke the separately authorized release workflow.
+Hackage uploads and GitHub publication require an explicit operator action after the
+local gates.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1.0 — 2026-12-17
+
+Coordinated package-set release. Hasql migration adapter behavior and dependencies are unchanged.
+
 ## 1.2.0.0 — 2026-09-18
 
 Coherent-set release: `pg-migrate-test-support` moved to ephemeral-pg 0.3, a breaking change

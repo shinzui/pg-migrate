@@ -1,5 +1,6 @@
 module Database.PostgreSQL.Migrate.CLI.Parser
   ( migrationCommandParser,
+    migrationCommandParserWithoutPlan,
   )
 where
 
@@ -26,7 +27,11 @@ import Text.Read qualified as Read
 -- | Build the reusable parser. The plan parameter is reserved for future
 -- target-aware completion.
 migrationCommandParser :: MigrationPlan -> Parser MigrationCommand
-migrationCommandParser _ =
+migrationCommandParser _ = migrationCommandParserWithoutPlan
+
+-- | Parse commands before constructing the application's migration plan.
+migrationCommandParserWithoutPlan :: Parser MigrationCommand
+migrationCommandParserWithoutPlan =
   subparser (commandGroup "Inspection" <> inspectionCommands)
     <|> subparser (commandGroup "Execution" <> executionCommands)
     <|> subparser (commandGroup "Authoring" <> authoringCommands)
@@ -119,8 +124,8 @@ newOptionsParser :: Parser NewOptions
 newOptionsParser =
   NewOptions
     <$> strOption (long "manifest" <> metavar "PATH" <> help "Ordered manifest to append")
-    <*> option descriptionReader (long "description" <> metavar "TEXT" <> help "Single-line description written into the new SQL file")
-    <*> optional (strOption (long "name" <> metavar "BASENAME" <> help "Explicit SQL basename when numeric inference is unavailable"))
+    <*> option descriptionReader (long "description" <> metavar "TEXT" <> help "Single-line SQL comment and suffix for the inferred filename")
+    <*> optional (strOption (long "name" <> metavar "BASENAME" <> help "Explicit SQL basename that overrides filename inference"))
     <*> outputOptionsParser
 
 connectionOptionsParser :: Parser ConnectionOptions

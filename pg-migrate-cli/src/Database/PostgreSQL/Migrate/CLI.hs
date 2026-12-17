@@ -2,10 +2,12 @@
 -- ownership of their plan, connection configuration, streams, logging, and process exit.
 module Database.PostgreSQL.Migrate.CLI
   ( migrationCommandParser,
+    migrationCommandParserWithoutPlan,
     CliEnvironment,
     cliEnvironment,
     cliEnvironmentWithConnectionProvider,
     runMigrationCommand,
+    runMigrationCommandWith,
     renderMigrationCommandText,
     jsonSchemaVersion,
     renderMigrationCommandJson,
@@ -37,6 +39,7 @@ import Database.PostgreSQL.Migrate.CLI.Handler
     cliEnvironment,
     cliEnvironmentWithConnectionProvider,
     runMigrationCommand,
+    runMigrationCommandWith,
   )
 import Database.PostgreSQL.Migrate.CLI.Json
   ( jsonSchemaVersion,
@@ -44,6 +47,6 @@ import Database.PostgreSQL.Migrate.CLI.Json
     renderMigrationCommandJson,
   )
 import Database.PostgreSQL.Migrate.CLI.Outcome
-import Database.PostgreSQL.Migrate.CLI.Parser (migrationCommandParser)
+import Database.PostgreSQL.Migrate.CLI.Parser (migrationCommandParser, migrationCommandParserWithoutPlan)
 import Database.PostgreSQL.Migrate.CLI.Text (renderMigrationCommandText)
 import Database.PostgreSQL.Migrate.CLI.Types

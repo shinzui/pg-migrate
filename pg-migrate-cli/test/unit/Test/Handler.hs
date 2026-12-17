@@ -1,7 +1,10 @@
 module Test.Handler (tests) where
 
 import Control.Exception qualified as Exception
+import Data.Aeson (object, (.=))
 import Data.ByteString qualified as ByteString
+import Data.IORef (modifyIORef', newIORef, readIORef)
+import Data.List (sort)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Set qualified as Set
 import Data.Text qualified as Text
@@ -23,9 +26,11 @@ tests =
     "handler"
     [ testCase "plan text is stable and preserves component order" testPlanText,
       testCase "list filters narrow output without changing plan order" testListFilter,
+      testCase "plan command obtains the environment once" testDeferredPlan,
       testCase "unknown inspection filters fail before IO" testUnknownInspectionFilters,
       testCase "check returns exact-byte checksums" testCheck,
       testCase "new creates and appends a migration without applying it" testNew,
+      testCase "new reports the explicit filename in JSON" testExplicitNewJson,
       testCase "new rejects control characters before writing files" testNewRejectsControlCharacters,
       testCase "new reports when a nonnumeric manifest requires an explicit name" testNewRequiresName,
       testCase "manifest IO failures are typed execution outcomes" testCheckIoFailure,
@@ -61,6 +66,16 @@ testListFilter = do
   where
     validOutputCharacter character = not (character >= 'A' && character <= 'F')
 
+testDeferredPlan :: Assertion
+testDeferredPlan = do
+  calls <- newIORef (0 :: Int)
+  let buildEnvironment = do
+        modifyIORef' calls (+ 1)
+        pure fixtureEnvironment
+  outcome <- runMigrationCommandWith buildEnvironment (Plan (PlanOptions noInspection textOutput))
+  exitClass outcome @?= ExitSucceeded
+  readIORef calls >>= (@?= 1)
+
 testUnknownInspectionFilters :: Assertion
 testUnknownInspectionFilters = do
   let unknownComponent = expectRight (componentName "missing")
@@ -88,8 +103,8 @@ testCheck =
     ByteString.writeFile (directory </> "0001.sql") "SELECT 1;\n"
     ByteString.writeFile manifest "0001.sql\n"
     outcome <-
-      runMigrationCommand
-        fixtureEnvironment
+      runMigrationCommandWith
+        unexpectedEnvironment
         (Check (CheckOptions manifest textOutput))
     exitClass outcome @?= ExitSucceeded
     let rendered = renderMigrationCommandText outcome
@@ -100,15 +115,39 @@ testNew :: Assertion
 testNew =
   withFixtureDirectory "new" $ \directory -> do
     let manifest = directory </> "manifest"
+        expectedPath = directory </> "0002-add-account-status.sql"
+    ByteString.writeFile (directory </> "0001-create-accounts.sql") "SELECT 1;\n"
+    ByteString.writeFile manifest "0001-create-accounts.sql\n"
+    outcome <-
+      runMigrationCommandWith
+        unexpectedEnvironment
+        (New (NewOptions manifest "Add account status" Nothing textOutput))
+    exitClass outcome @?= ExitSucceeded
+    case payload outcome of
+      Right value -> value @?= NewPayload expectedPath
+      Left err -> assertFailure (show err)
+    renderMigrationCommandText outcome @?= "created " <> Text.pack expectedPath <> "\n"
+    ByteString.readFile expectedPath >>= (@?= "-- Add account status\n\n")
+    ByteString.readFile manifest >>= (@?= "0001-create-accounts.sql\n0002-add-account-status.sql\n")
+
+testExplicitNewJson :: Assertion
+testExplicitNewJson =
+  withFixtureDirectory "new-explicit-json" $ \directory -> do
+    let manifest = directory </> "manifest"
     ByteString.writeFile (directory </> "0001.sql") "SELECT 1;\n"
     ByteString.writeFile manifest "0001.sql\n"
     outcome <-
       runMigrationCommand
         fixtureEnvironment
-        (New (NewOptions manifest "add profile" Nothing textOutput))
+        (New (NewOptions manifest "Add account status" (Just "0002") (OutputOptions JsonOutput)))
     exitClass outcome @?= ExitSucceeded
-    renderMigrationCommandText outcome @?= "created " <> Text.pack (directory </> "0002.sql") <> "\n"
-    ByteString.readFile (directory </> "0002.sql") >>= (@?= "-- add profile\n\n")
+    renderMigrationCommandJson outcome
+      @?= object
+        [ "schemaVersion" .= (1 :: Int),
+          "command" .= ("new" :: Text.Text),
+          "ok" .= True,
+          "data" .= object ["path" .= (directory </> "0002.sql")]
+        ]
     ByteString.readFile manifest >>= (@?= "0001.sql\n0002.sql\n")
 
 testNewRejectsControlCharacters :: Assertion
@@ -117,6 +156,8 @@ testNewRejectsControlCharacters =
     let manifest = directory </> "manifest"
     ByteString.writeFile (directory </> "0001.sql") "SELECT 1;\n"
     ByteString.writeFile manifest "0001.sql\n"
+    before <- sort <$> Directory.listDirectory directory
+    originalManifest <- ByteString.readFile manifest
     outcome <-
       runMigrationCommand
         fixtureEnvironment
@@ -125,8 +166,8 @@ testNewRejectsControlCharacters =
     case payload outcome of
       Left (CliInputError message) -> assertBool "diagnostic names the newline" ("\\n" `Text.isInfixOf` message)
       result -> assertFailure ("expected typed description error, received: " <> show result)
-    Directory.doesFileExist (directory </> "0002.sql") >>= (@?= False)
-    ByteString.readFile manifest >>= (@?= "0001.sql\n")
+    (sort <$> Directory.listDirectory directory) >>= (@?= before)
+    ByteString.readFile manifest >>= (@?= originalManifest)
 
 testCheckIoFailure :: Assertion
 testCheckIoFailure =
@@ -183,6 +224,9 @@ testNewRequiresName =
 
 fixtureEnvironment :: CliEnvironment
 fixtureEnvironment = cliEnvironment (Settings.connectionString "") fixturePlan defaultRunOptions
+
+unexpectedEnvironment :: IO CliEnvironment
+unexpectedEnvironment = fail "file commands must skip environment construction"
 
 fixturePlan :: MigrationPlan
 fixturePlan =
