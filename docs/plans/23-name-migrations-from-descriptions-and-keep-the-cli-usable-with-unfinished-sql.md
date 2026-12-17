@@ -46,8 +46,9 @@ both paths without connecting to PostgreSQL.
       both help commands, `check` and a second `new` succeeded. `plan` identified the unfinished
       entry. After filling in both files and rebuilding, `list` showed them in order. The parser,
       handler, help golden and embedding recompilation suites passed.
-- [ ] The six packages in the 1.2 release pass consumer, documentation, package and PostgreSQL
-      checks and share a verified release tag.
+- [x] 2026-12-17. The coordinated 1.2.1.0 release passed the old consumer build, documentation
+      and package checks, and PostgreSQL 17 and 18 acceptance and archive tests. The annotated
+      local tag `v1.2.1.0` resolves to `954ddb6898646ae275bcd98845362028895614b6`.
 
 
 ## Surprises & Discoveries
@@ -91,6 +92,9 @@ documentation validation, Haddocks, source distributions, and the positive and i
 production closure checks. PostgreSQL 17 and 18 each passed all 15 acceptance groups
 and the unpacked source-distribution tests. The [release checklist](../release-checklist.md)
 records the checks and version bounds.
+
+The accepted commit is `954ddb6898646ae275bcd98845362028895614b6`, tagged locally
+as `v1.2.1.0`. Package uploads and GitHub publication remain operator actions.
 
 
 ## Context and Orientation

@@ -22,7 +22,8 @@ validation identifies the failing migration.
 - [x] PostgreSQL 17 and 18 each reported `acceptance: PASS (15 groups)`. All seven
       unpacked archives built from a separate Cabal project and all suites passed
       against both PostgreSQL versions.
-- [ ] The annotated local tag `v1.2.1.0` resolves to the accepted release commit.
+- [x] The annotated local tag `v1.2.1.0` resolves to accepted release commit
+      `954ddb6898646ae275bcd98845362028895614b6`.
 
 Hackage uploads and GitHub publication require an explicit operator action after the
 local gates.
